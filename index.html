@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Transformer Inspection</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@300;400;600&display=swap');
+        body { font-family: 'Chakra Petch', sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+    </style>
+</head>
+<body class="min-h-screen p-4 flex items-center justify-center">
+
+    <div class="max-w-md w-full bg-white rounded-3xl shadow-2xl overflow-hidden overflow-y-auto max-h-[95vh]">
+        <div class="relative h-32 bg-indigo-900 flex items-center justify-center text-white">
+            <div class="z-10 text-center">
+                <h1 class="text-2xl font-bold tracking-wider">ระบบตรวจเช็คหม้อแปลง</h1>
+                <p class="text-indigo-200 text-xs mt-1 uppercase">Transformer Monitoring System</p>
+            </div>
+            <div class="absolute inset-0 opacity-20 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')]"></div>
+        </div>
+
+        <form id="mainForm" class="p-6 space-y-5">
+            <div>
+                <label class="text-sm font-bold text-gray-600 block mb-2 uppercase italic">1. หมายเลขหม้อแปลง</label>
+                <input type="text" id="id" required placeholder="Ex: TR-BKK-09"
+                    class="w-full px-4 py-3 bg-gray-50 border-2 border-gray-100 rounded-xl focus:border-indigo-500 outline-none transition-all font-mono">
+            </div>
+
+            <div>
+                <label class="text-sm font-bold text-gray-600 block mb-2 uppercase italic">2. ผลการตรวจสอบ</label>
+                <div class="grid grid-cols-2 gap-3">
+                    <button type="button" onclick="setStatus('ปกติ', this)" class="status-btn p-3 border-2 rounded-xl text-sm font-semibold transition-all border-gray-100 hover:bg-gray-50">ปกติ</button>
+                    <button type="button" onclick="setStatus('ชำรุด', this)" class="status-btn p-3 border-2 rounded-xl text-sm font-semibold transition-all border-gray-100 hover:bg-gray-50">พบจุดชำรุด</button>
+                </div>
+                <input type="hidden" id="status" required>
+            </div>
+
+            <div>
+                <label class="text-sm font-bold text-gray-600 block mb-2 uppercase italic">3. พิกัดตำแหน่ง</label>
+                <div class="flex gap-2">
+                    <input type="text" id="location" readonly required placeholder="กดเพื่อค้นหาพิกัด..."
+                        class="flex-1 px-4 py-3 bg-gray-100 border-none rounded-xl text-xs text-gray-500 font-mono">
+                    <button type="button" onclick="getLocation()" class="bg-indigo-100 text-indigo-600 w-12 h-12 rounded-xl hover:bg-indigo-200 transition">
+                        <i class="fas fa-location-crosshairs"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div>
+                <label class="text-sm font-bold text-gray-600 block mb-2 uppercase italic">4. รูปถ่ายหน้างาน</label>
+                <div id="imagePreviewContainer" class="relative group h-48 w-full border-2 border-dashed border-gray-200 rounded-2xl flex flex-col items-center justify-center overflow-hidden bg-gray-50 transition-all hover:border-indigo-300">
+                    <div id="placeholder" class="text-center p-4">
+                        <i class="fas fa-cloud-upload-alt text-3xl text-gray-300 mb-2"></i>
+                        <p class="text-[10px] text-gray-400 uppercase">Tap to upload / capture image</p>
+                    </div>
+                    <img id="imgDisplay" class="hidden absolute inset-0 w-full h-full object-cover">
+                    <input type="file" id="fileInput" accept="image/*" capture="environment" class="absolute inset-0 opacity-0 cursor-pointer" onchange="handleImage(this)">
+                </div>
+            </div>
+
+            <button type="submit" id="submitBtn"
+                class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-4 rounded-2xl shadow-lg transition-all active:scale-95 disabled:bg-gray-300">
+                <span id="btnText">ส่งรายงานเข้าคลาวด์</span>
+            </button>
+        </form>
+    </div>
+
+    <div id="toast" class="fixed bottom-10 left-1/2 -translate-x-1/2 px-6 py-3 rounded-full bg-black text-white text-sm opacity-0 transition-opacity pointer-events-none"></div>
+
+    <script>
+        // *** ใส่ Web App URL ของคุณที่นี่ ***
+        const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzByapZ483XIgPLAqKlC85xNA1OCrDu3h8UBnPSoTGRbGD9Kh0ZSyRmWMUSLHwNKEt1/exec";
+        
+        let base64Data = "";
+
+        function setStatus(val, btn) {
+            document.getElementById('status').value = val;
+            document.querySelectorAll('.status-btn').forEach(b => b.classList.remove('bg-indigo-600', 'text-white', 'border-indigo-600'));
+            btn.classList.add('bg-indigo-600', 'text-white', 'border-indigo-600');
+        }
+
+        function getLocation() {
+            const locInput = document.getElementById('location');
+            locInput.value = "กำลังดึงพิกัด...";
+            navigator.geolocation.getCurrentPosition(
+                p => locInput.value = `${p.coords.latitude.toFixed(6)}, ${p.coords.longitude.toFixed(6)}`,
+                e => { locInput.value = ""; alert("กรุณาอนุญาตให้เข้าถึงตำแหน่ง"); }
+            );
+        }
+
+        function handleImage(input) {
+            if (input.files && input.files[0]) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    base64Data = e.target.result;
+                    document.getElementById('imgDisplay').src = e.target.result;
+                    document.getElementById('imgDisplay').classList.remove('hidden');
+                    document.getElementById('placeholder').classList.add('hidden');
+                };
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
+
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            t.innerText = msg;
+            t.classList.replace('opacity-0', 'opacity-100');
+            setTimeout(() => t.classList.replace('opacity-100', 'opacity-0'), 3000);
+        }
+
+        document.getElementById('mainForm').onsubmit = async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('submitBtn');
+            const txt = document.getElementById('btnText');
+            
+            if (!document.getElementById('status').value) return alert("กรุณาเลือกผลการตรวจสอบ");
+            if (!base64Data) return alert("กรุณาถ่ายรูปหน้างาน");
+
+            btn.disabled = true;
+            txt.innerText = "กำลังอัปโหลด...";
+
+            const payload = {
+                id: document.getElementById('id').value,
+                status: document.getElementById('status').value,
+                location: document.getElementById('location').value,
+                image: base64Data
+            };
+
+            try {
+                // ใช้ fetch ส่งข้อมูลแบบ POST
+                const response = await fetch(WEB_APP_URL, {
+                    method: 'POST',
+                    mode: 'no-cors', // สำคัญสำหรับ Google Apps Script เพื่อข้าม CORS
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                // เนื่องจากโหมด no-cors จะไม่คืนค่า json ตรงๆ ให้เราอนุมานว่าสำเร็จถ้าไม่ error
+                showToast("✅ ส่งข้อมูลสำเร็จ!");
+                setTimeout(() => location.reload(), 2000);
+            } catch (err) {
+                showToast("❌ เกิดข้อผิดพลาด!");
+                console.error(err);
+                btn.disabled = false;
+                txt.innerText = "ส่งรายงานเข้าคลาวด์";
+            }
+        };
+    </script>
+</body>
+</html>
